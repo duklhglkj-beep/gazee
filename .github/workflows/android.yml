@@ -19,11 +19,39 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive -Path MobileI2VConsole-main.zip -DestinationPath extracted -Force
+
           $project = Get-ChildItem extracted -Recurse -Filter MobileI2VConsole.csproj | Select-Object -First 1
+
           if (-not $project) {
             throw "MobileI2VConsole.csproj not found"
           }
+
           echo "PROJECT_FILE=$($project.FullName)" >> $env:GITHUB_ENV
+
+      - name: Fix unsupported IsLooping property
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem extracted -Recurse -Filter ResultPage.xaml | Select-Object -First 1
+
+          if (-not $file) {
+            throw "ResultPage.xaml not found"
+          }
+
+          $content = [System.IO.File]::ReadAllText($file.FullName)
+
+          if ($content -notmatch 'IsLooping\s*=') {
+            throw "IsLooping property was not found in ResultPage.xaml"
+          }
+
+          $content = $content -replace '\s+IsLooping="[^"]*"', ''
+
+          [System.IO.File]::WriteAllText(
+            $file.FullName,
+            $content,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+          Write-Host "IsLooping property removed successfully"
 
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v4
